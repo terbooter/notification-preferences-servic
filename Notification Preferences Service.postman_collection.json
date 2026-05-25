@@ -1,0 +1,590 @@
+{
+    "info": {
+        "name": "Notification Preferences Service",
+        "description": "Коллекция для проверки сценариев сервиса управления предпочтениями уведомлений.\n\nБазовый URL: http://localhost:3000",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "1. Новый пользователь и дефолты",
+            "description": "Проверка, что у нового пользователя действуют дефолтные настройки: marketing_email выключен, transactional_email включён.",
+            "item": [
+                {
+                    "name": "1.1 Получить предпочтения нового пользователя",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                                    "pm.test(\"Нет userOverrides\", () => pm.expect(pm.response.json().userOverrides.length).to.eql(0));",
+                                    "pm.test(\"Есть defaults\", () => pm.expect(pm.response.json().defaults.length).to.be.above(0));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{base_url}}/users/{{user_id}}/preferences",
+                            "host": ["{{base_url}}"],
+                            "path": ["users", "{{user_id}}", "preferences"]
+                        }
+                    }
+                },
+                {
+                    "name": "1.2 Проверить marketing_email — deny",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                                    "pm.test(\"Решение deny\", () => pm.expect(pm.response.json().decision).to.eql(\"deny\"));",
+                                    "pm.test(\"Причина disabled_by_default\", () => pm.expect(pm.response.json().reason).to.eql(\"disabled_by_default\"));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"userId\": \"{{user_id}}\",\n    \"notificationType\": \"marketing_email\",\n    \"channel\": \"email\",\n    \"region\": \"US\",\n    \"datetime\": \"2026-05-21T12:00:00Z\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/evaluate",
+                            "host": ["{{base_url}}"],
+                            "path": ["evaluate"]
+                        }
+                    }
+                },
+                {
+                    "name": "1.3 Проверить transactional_email — allow",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                                    "pm.test(\"Решение allow\", () => pm.expect(pm.response.json().decision).to.eql(\"allow\"));",
+                                    "pm.test(\"Причина allowed\", () => pm.expect(pm.response.json().reason).to.eql(\"allowed\"));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"userId\": \"{{user_id}}\",\n    \"notificationType\": \"transactional_email\",\n    \"channel\": \"email\",\n    \"region\": \"US\",\n    \"datetime\": \"2026-05-21T12:00:00Z\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/evaluate",
+                            "host": ["{{base_url}}"],
+                            "path": ["evaluate"]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "2. Изменение настроек пользователем",
+            "description": "Пользователь отключает marketing_email. Проверка, что изменения применились и transactional_email не затронут.",
+            "item": [
+                {
+                    "name": "2.1 Отключить marketing_email",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                                    "pm.test(\"Есть override\", () => {",
+                                    "    const overrides = pm.response.json().userOverrides;",
+                                    "    const match = overrides.find(o => o.notificationType === 'marketing_email' && o.channel === 'email');",
+                                    "    pm.expect(match).to.be.ok;",
+                                    "    pm.expect(match.enabled).to.eql(false);",
+                                    "});"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"preferences\": [\n        {\n            \"notificationType\": \"marketing_email\",\n            \"channel\": \"email\",\n            \"enabled\": false\n        }\n    ]\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/users/{{user_id}}/preferences",
+                            "host": ["{{base_url}}"],
+                            "path": ["users", "{{user_id}}", "preferences"]
+                        }
+                    }
+                },
+                {
+                    "name": "2.2 Проверить marketing_email — deny (disabled_by_user)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                                    "pm.test(\"Решение deny\", () => pm.expect(pm.response.json().decision).to.eql(\"deny\"));",
+                                    "pm.test(\"Причина disabled_by_user\", () => pm.expect(pm.response.json().reason).to.eql(\"disabled_by_user\"));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"userId\": \"{{user_id}}\",\n    \"notificationType\": \"marketing_email\",\n    \"channel\": \"email\",\n    \"region\": \"US\",\n    \"datetime\": \"2026-05-21T12:00:00Z\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/evaluate",
+                            "host": ["{{base_url}}"],
+                            "path": ["evaluate"]
+                        }
+                    }
+                },
+                {
+                    "name": "2.3 Проверить transactional_email — allow (не затронут)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                                    "pm.test(\"Решение allow\", () => pm.expect(pm.response.json().decision).to.eql(\"allow\"));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"userId\": \"{{user_id}}\",\n    \"notificationType\": \"transactional_email\",\n    \"channel\": \"email\",\n    \"region\": \"US\",\n    \"datetime\": \"2026-05-21T12:00:00Z\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/evaluate",
+                            "host": ["{{base_url}}"],
+                            "path": ["evaluate"]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "3. Quiet hours",
+            "description": "Пользователь задаёт quiet hours 22:00-08:00 Europe/Berlin. Marketing push блокируется внутри окна, но разрешён снаружи. Transactional push не блокируется.",
+            "item": [
+                {
+                    "name": "3.1 Включить marketing_push + установить quiet hours",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                                    "pm.test(\"quietHours сохранены\", () => {",
+                                    "    const qh = pm.response.json().quietHours;",
+                                    "    pm.expect(qh).to.be.ok;",
+                                    "    pm.expect(qh.startTime).to.eql('22:00');",
+                                    "    pm.expect(qh.endTime).to.eql('08:00');",
+                                    "});"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"preferences\": [\n        {\n            \"notificationType\": \"marketing_push\",\n            \"channel\": \"push\",\n            \"enabled\": true\n        }\n    ],\n    \"quietHours\": {\n        \"startTime\": \"22:00\",\n        \"endTime\": \"08:00\",\n        \"timezone\": \"Europe/Berlin\"\n    }\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/users/{{user_id}}/preferences",
+                            "host": ["{{base_url}}"],
+                            "path": ["users", "{{user_id}}", "preferences"]
+                        }
+                    }
+                },
+                {
+                    "name": "3.2 marketing_push ВНУТРИ quiet hours — deny",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                                    "pm.test(\"Решение deny\", () => pm.expect(pm.response.json().decision).to.eql(\"deny\"));",
+                                    "pm.test(\"Причина blocked_by_quiet_hours\", () => pm.expect(pm.response.json().reason).to.eql(\"blocked_by_quiet_hours\"));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"userId\": \"{{user_id}}\",\n    \"notificationType\": \"marketing_push\",\n    \"channel\": \"push\",\n    \"region\": \"US\",\n    \"datetime\": \"2026-05-21T23:00:00Z\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/evaluate",
+                            "host": ["{{base_url}}"],
+                            "path": ["evaluate"]
+                        }
+                    }
+                },
+                {
+                    "name": "3.3 marketing_push СНАРУЖИ quiet hours — allow",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                                    "pm.test(\"Решение allow\", () => pm.expect(pm.response.json().decision).to.eql(\"allow\"));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"userId\": \"{{user_id}}\",\n    \"notificationType\": \"marketing_push\",\n    \"channel\": \"push\",\n    \"region\": \"US\",\n    \"datetime\": \"2026-05-21T10:00:00Z\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/evaluate",
+                            "host": ["{{base_url}}"],
+                            "path": ["evaluate"]
+                        }
+                    }
+                },
+                {
+                    "name": "3.4 transactional_push ВНУТРИ quiet hours — allow",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                                    "pm.test(\"Решение allow\", () => pm.expect(pm.response.json().decision).to.eql(\"allow\"));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"userId\": \"{{user_id}}\",\n    \"notificationType\": \"transactional_push\",\n    \"channel\": \"push\",\n    \"region\": \"US\",\n    \"datetime\": \"2026-05-21T23:00:00Z\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/evaluate",
+                            "host": ["{{base_url}}"],
+                            "path": ["evaluate"]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "4. Глобальные политики",
+            "description": "Глобальная политика запрещает marketing_sms в регионе EU. Проверка, что в EU — deny, в US — allow.",
+            "item": [
+                {
+                    "name": "4.1 Включить marketing_sms для пользователя",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"preferences\": [\n        {\n            \"notificationType\": \"marketing_sms\",\n            \"channel\": \"sms\",\n            \"enabled\": true\n        }\n    ]\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/users/{{user_id}}/preferences",
+                            "host": ["{{base_url}}"],
+                            "path": ["users", "{{user_id}}", "preferences"]
+                        }
+                    }
+                },
+                {
+                    "name": "4.2 marketing_sms в EU — deny (global policy)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                                    "pm.test(\"Решение deny\", () => pm.expect(pm.response.json().decision).to.eql(\"deny\"));",
+                                    "pm.test(\"Причина blocked_by_global_policy\", () => pm.expect(pm.response.json().reason).to.eql(\"blocked_by_global_policy\"));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"userId\": \"{{user_id}}\",\n    \"notificationType\": \"marketing_sms\",\n    \"channel\": \"sms\",\n    \"region\": \"EU\",\n    \"datetime\": \"2026-05-21T12:00:00Z\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/evaluate",
+                            "host": ["{{base_url}}"],
+                            "path": ["evaluate"]
+                        }
+                    }
+                },
+                {
+                    "name": "4.3 marketing_sms в US — allow",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                                    "pm.test(\"Решение allow\", () => pm.expect(pm.response.json().decision).to.eql(\"allow\"));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"userId\": \"{{user_id}}\",\n    \"notificationType\": \"marketing_sms\",\n    \"channel\": \"sms\",\n    \"region\": \"US\",\n    \"datetime\": \"2026-05-21T12:00:00Z\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/evaluate",
+                            "host": ["{{base_url}}"],
+                            "path": ["evaluate"]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "5. Идемпотентность",
+            "description": "Повторное применение одной и той же команды не ломает состояние. Отключаем marketing_email дважды.",
+            "item": [
+                {
+                    "name": "5.1 Первый вызов: отключить marketing_email",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                                    "pm.variables.set(\"override_count_1\", pm.response.json().userOverrides.length);"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"preferences\": [\n        {\n            \"notificationType\": \"marketing_email\",\n            \"channel\": \"email\",\n            \"enabled\": false\n        }\n    ]\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/users/{{user_id}}/preferences",
+                            "host": ["{{base_url}}"],
+                            "path": ["users", "{{user_id}}", "preferences"]
+                        }
+                    }
+                },
+                {
+                    "name": "5.2 Второй вызов: отключить marketing_email снова",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                                    "pm.test(\"Количество override не изменилось\", () => {",
+                                    "    const count2 = pm.response.json().userOverrides.length;",
+                                    "    const count1 = parseInt(pm.variables.get(\"override_count_1\") || \"0\");",
+                                    "    pm.expect(count2).to.eql(count1);",
+                                    "});"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"preferences\": [\n        {\n            \"notificationType\": \"marketing_email\",\n            \"channel\": \"email\",\n            \"enabled\": false\n        }\n    ]\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/users/{{user_id}}/preferences",
+                            "host": ["{{base_url}}"],
+                            "path": ["users", "{{user_id}}", "preferences"]
+                        }
+                    }
+                },
+                {
+                    "name": "5.3 Проверить результат — marketing_email deny",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                                    "pm.test(\"Решение deny\", () => pm.expect(pm.response.json().decision).to.eql(\"deny\"));",
+                                    "pm.test(\"Причина disabled_by_user\", () => pm.expect(pm.response.json().reason).to.eql(\"disabled_by_user\"));"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"userId\": \"{{user_id}}\",\n    \"notificationType\": \"marketing_email\",\n    \"channel\": \"email\",\n    \"region\": \"US\",\n    \"datetime\": \"2026-05-21T12:00:00Z\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/evaluate",
+                            "host": ["{{base_url}}"],
+                            "path": ["evaluate"]
+                        }
+                    }
+                }
+            ]
+        }
+    ],
+    "variable": [
+        {
+            "key": "base_url",
+            "value": "http://localhost:3000",
+            "type": "string"
+        },
+        {
+            "key": "user_id",
+            "value": "user-1",
+            "type": "string"
+        }
+    ]
+}
