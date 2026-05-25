@@ -48,10 +48,11 @@ export class NotificationService {
                 userId: req.userId,
                 notificationType: req.notificationType,
                 channel: req.channel,
+                region: req.region,
                 decision: result.decision,
                 reason: result.reason
             },
-            "evaluate_notification"
+            `${req.userId} | ${req.notificationType}:${req.channel} in ${req.region} → ${result.decision} (${result.reason})`
         )
         return result
     }
@@ -126,7 +127,7 @@ export class NotificationService {
                     channel: p.channel,
                     enabled: p.enabled
                 },
-                "preference_updated"
+                `${userId} | ${p.notificationType}:${p.channel} → ${p.enabled ? "enabled" : "disabled"}`
             )
         }
     }
@@ -139,7 +140,10 @@ export class NotificationService {
         notificationType?: NotificationType | null
     ): Promise<void> {
         await this.repo.upsertQuietHours(userId, startTime, endTime, timezone, notificationType)
-        logger.info({userId, startTime, endTime, timezone}, "quiet_hours_updated")
+        logger.info(
+            {userId, startTime, endTime, timezone, notificationType},
+            `${userId} | quiet hours ${startTime}–${endTime} (${timezone})`
+        )
     }
 
     private isInQuietHours(datetime: string, quietHours: QuietHours): boolean {

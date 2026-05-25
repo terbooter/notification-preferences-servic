@@ -11,7 +11,10 @@ async function main() {
     const app = createApp(repo)
 
     app.listen(PORT, () => {
-        logger.info({port: PORT}, "Notification Preferences Service started")
+        logger.info(
+            {port: PORT, env: process.env.NODE_ENV ?? "development"},
+            `Server listening on port ${PORT} [${process.env.NODE_ENV ?? "development"}]`
+        )
     })
 }
 
